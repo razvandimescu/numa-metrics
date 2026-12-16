@@ -79,7 +79,7 @@ func main() {
 		log.Fatalf("schema: %v", err)
 	}
 
-	c := &consumer{db: db, url: *agentURL, batch: *batch, client: &http.Client{Timeout: 15 * time.Second}}
+	c := &consumer{db: db, url: *agentURL, token: os.Getenv("AGENT_TOKEN"), batch: *batch, client: &http.Client{Timeout: 15 * time.Second}}
 	c.session, c.cursor = c.loadCursor()
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -102,6 +102,7 @@ func main() {
 type consumer struct {
 	db      *sql.DB
 	url     string
+	token   string
 	batch   int
 	client  *http.Client
 	session string
@@ -125,6 +126,9 @@ func (c *consumer) drain(ctx context.Context) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	resp, err := c.client.Do(req)
 	if err != nil {

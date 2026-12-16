@@ -22,7 +22,7 @@ import (
 
 func main() {
 	numaURL := flag.String("numa-url", env("NUMA_URL", "http://127.0.0.1:5380"), "base URL of the numa REST API")
-	listen := flag.String("listen", env("LISTEN", "127.0.0.1:9353"), "loopback address for /metrics, /drain, /healthz")
+	listen := flag.String("listen", env("LISTEN", "127.0.0.1:9353"), "address for /metrics, /drain, /healthz (off loopback needs AGENT_TOKEN)")
 	interval := flag.Duration("interval", envDur("INTERVAL", 10*time.Second), "poll interval")
 	limit := flag.Int("limit", envInt("LIMIT", 1000), "query-log entries fetched per poll")
 	ringCap := flag.Int("ring", envInt("RING", 20000), "in-RAM drain ring capacity (rows)")
@@ -34,6 +34,10 @@ func main() {
 	hostsFile := flag.String("hosts-file", env("HOSTS_FILE", ""), "static 'IP name' map for device names (works off-LAN)")
 	flag.Parse()
 	token := os.Getenv("NUMA_API_TOKEN") // env only: flags are visible in ps
+	agentToken := os.Getenv("AGENT_TOKEN")
+	if err := serve.CheckListen(*listen, agentToken); err != nil {
+		log.Fatal(err)
+	}
 
 	st := state.New(*ringCap)
 	var en *enrich.Enricher
@@ -60,7 +64,7 @@ func main() {
 	}
 
 	session := strconv.FormatInt(time.Now().UnixNano(), 36)
-	srv := &http.Server{Addr: *listen, Handler: serve.New(st, session)}
+	srv := &http.Server{Addr: *listen, Handler: serve.New(st, session, agentToken)}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

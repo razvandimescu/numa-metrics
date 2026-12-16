@@ -63,7 +63,7 @@ serve.New --> /metrics (Prometheus text) | /drain (NDJSON cursor) | /healthz
   its *own* drain `Seq`. (Producer side: numa#310.)
 - `internal/enrich` — IP → device name via static hosts file and/or `avahi-resolve`
   (shelled out), TTL-cached. `nil` enricher disables it entirely.
-- `internal/serve` — loopback HTTP. The `session` token (process-start nanos, base36)
+- `internal/serve` — HTTP, gated by `AGENT_TOKEN` when set. The `session` token (process-start nanos, base36)
   is returned in the `X-Numa-Metrics-Session` header so a draining consumer can detect
   an agent restart (seq resets to 0) and rewind its cursor.
 
@@ -85,7 +85,7 @@ must NOT live in Prometheus.
   grants no writable paths, runs `DynamicUser` + `ProtectSystem=strict`, and caps memory
   (`MemoryMax=64M`, `OOMPolicy=stop`) so a runaway ring is killed cleanly rather than
   triggering SD-swap "swap-of-death". Don't add code that needs to write to disk.
-- **Loopback only.** Endpoints bind `127.0.0.1` and are reached solely through the SSH
+- **Loopback unless `AGENT_TOKEN` is set** (`serve.CheckListen`). Default reach is the SSH
   tunnel; per-client query data is sensitive. `-enrich=false` collects counts without
   device identities.
 

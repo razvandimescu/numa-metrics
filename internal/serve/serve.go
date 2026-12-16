@@ -1,20 +1,31 @@
 // Package serve exposes /metrics (Prometheus text), /drain (NDJSON cursor pull),
-// and /healthz. Bind to loopback only — reachable solely through the SSH tunnel.
+// and /healthz. When a token is set, every request must present it as a Bearer token.
 package serve
 
 import (
 	"bufio"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 
 	"github.com/razvandimescu/numa-metrics/internal/state"
 )
 
-// New builds the loopback router. session identifies this agent process so a
+// CheckListen refuses to expose per-client DNS data off loopback without a token.
+func CheckListen(addr, token string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil || token != "" || host == "localhost" || net.ParseIP(host).IsLoopback() {
+		return err
+	}
+	return fmt.Errorf("listen %s is not loopback: set AGENT_TOKEN", addr)
+}
+
+// New builds the router. session identifies this agent process so a
 // draining consumer can detect a restart (seq resets to 0) and rewind safely.
-func New(st *state.State, session string) http.Handler {
+func New(st *state.State, session, token string) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
@@ -48,5 +59,11 @@ func New(st *state.State, session string) http.Handler {
 		fmt.Fprintf(w, "ok session=%s\n", session)
 	})
 
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if token != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
