@@ -31,7 +31,7 @@ func main() {
 	avahi := flag.Bool("avahi", envBool("AVAHI", true), "use avahi-resolve for device names")
 	doStats := flag.Bool("stats", envBool("STATS", true), "export resolver-wide gauges from /stats")
 	statsInterval := flag.Duration("stats-interval", envDur("STATS_INTERVAL", 15*time.Second), "/stats poll interval")
-	hostsFile := flag.String("hosts-file", env("HOSTS_FILE", ""), "static 'IP name' map for device names (works off-LAN)")
+	hostsFile := flag.String("hosts-file", env("HOSTS_FILE", ""), "static 'IP|MAC name' map for device names (IP keys work off-LAN)")
 	flag.Parse()
 	token := os.Getenv("NUMA_API_TOKEN") // env only: flags are visible in ps
 	agentToken := os.Getenv("AGENT_TOKEN")

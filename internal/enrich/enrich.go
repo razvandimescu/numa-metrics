@@ -5,6 +5,7 @@ package enrich
 import (
 	"bufio"
 	"context"
+	"net"
 	"os"
 	"os/exec"
 	"strings"
@@ -20,7 +21,8 @@ type cached struct {
 type Enricher struct {
 	ttl      time.Duration
 	useAvahi bool
-	hosts    map[string]string // static IP -> name overrides (LAN-independent)
+	hosts    map[string]string // static IP or MAC -> name overrides
+	arpPath  string
 	mu       sync.Mutex
 	cache    map[string]cached
 }
@@ -29,10 +31,10 @@ func New(ttl time.Duration, useAvahi bool, hosts map[string]string) *Enricher {
 	if hosts == nil {
 		hosts = map[string]string{}
 	}
-	return &Enricher{ttl: ttl, useAvahi: useAvahi, hosts: hosts, cache: make(map[string]cached)}
+	return &Enricher{ttl: ttl, useAvahi: useAvahi, hosts: hosts, arpPath: "/proc/net/arp", cache: make(map[string]cached)}
 }
 
-// LoadHosts parses an "IP name" file (# comments allowed). Lets the agent attach
+// LoadHosts parses an "IP|MAC name" file (# comments allowed). Lets the agent attach
 // device names without on-LAN avahi — e.g. when it runs on the laptop pointing at
 // a remote numa over the tunnel.
 func LoadHosts(path string) (map[string]string, error) {
@@ -50,6 +52,9 @@ func LoadHosts(path string) (map[string]string, error) {
 		}
 		fields := strings.Fields(line)
 		if len(fields) >= 2 {
+			if hw, err := net.ParseMAC(fields[0]); err == nil {
+				fields[0] = hw.String()
+			}
 			out[fields[0]] = fields[1]
 		}
 	}
@@ -64,7 +69,9 @@ func (e *Enricher) Lookup(ip string) (name string) {
 	}
 	e.mu.Unlock()
 
-	if n, ok := e.hosts[ip]; ok {
+	if n, ok := e.hosts[arpMAC(e.arpPath, ip)]; ok {
+		name = n
+	} else if n, ok := e.hosts[ip]; ok {
 		name = n
 	} else if e.useAvahi {
 		name = avahiResolve(ip)
@@ -74,6 +81,16 @@ func (e *Enricher) Lookup(ip string) (name string) {
 	e.cache[ip] = cached{name: name, at: time.Now()}
 	e.mu.Unlock()
 	return name
+}
+
+func arpMAC(path, ip string) string {
+	table, _ := os.ReadFile(path)
+	for _, line := range strings.Split(string(table), "\n") {
+		if f := strings.Fields(line); len(f) >= 4 && f[0] == ip && f[3] != "00:00:00:00:00:00" {
+			return f[3]
+		}
+	}
+	return ""
 }
 
 func avahiResolve(ip string) string {
