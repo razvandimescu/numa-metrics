@@ -102,7 +102,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now numa-metrics
 `/etc/numa-metrics/devices.txt` but a missing file is non-fatal. On the Pi,
 avahi also resolves mDNS names automatically.
 
-## Endpoints (loopback only)
+## Endpoints
 
 | Path | Purpose |
 |------|---------|
@@ -198,7 +198,8 @@ curl -s "http://127.0.0.1:9353/drain?after=${CURSOR}" | sqlite-import ...
 |------|-----|---------|--|
 | `-numa-url` | `NUMA_URL` | `http://127.0.0.1:5380` | numa REST base URL |
 | — | `NUMA_API_TOKEN` | — | numa API token; needed only when `NUMA_URL` is not loopback |
-| `-listen` | `LISTEN` | `127.0.0.1:9353` | loopback bind |
+| `-listen` | `LISTEN` | `127.0.0.1:9353` | bind address; off loopback needs `AGENT_TOKEN` |
+| — | `AGENT_TOKEN` | — | bearer token on every endpoint, sent in plain HTTP (trusted LAN only); set it for the drain-consumer too, and as `authorization: {credentials: <token>}` for Prometheus |
 | `-interval` | `INTERVAL` | `10s` | poll interval |
 | `-limit` | `LIMIT` | `1000` | entries fetched per poll |
 | `-ring` | `RING` | `20000` | in-RAM drain ring size (rows) |
