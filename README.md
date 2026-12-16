@@ -207,7 +207,7 @@ curl -s "http://127.0.0.1:9353/drain?after=${CURSOR}" | sqlite-import ...
 | `-avahi` | `AVAHI` | `true` | use `avahi-resolve` for names |
 | `-stats` | `STATS` | `true` | export resolver-wide gauges from `/stats` |
 | `-stats-interval` | `STATS_INTERVAL` | `15s` | `/stats` poll interval |
-| `-hosts-file` | `HOSTS_FILE` | _(none)_ | static `IP name` map for device names (works off-LAN, e.g. when the agent runs on the laptop pointing at a remote numa) |
+| `-hosts-file` | `HOSTS_FILE` | _(none)_ | static `IP name` / `MAC name` map for device names (IP keys work off-LAN, e.g. when the agent runs on the laptop pointing at a remote numa) |
 
 ## Notes & limits
 
